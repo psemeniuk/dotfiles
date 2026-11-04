@@ -1,8 +1,17 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { SessionManager, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { addComment, buildPrompt, editComment, emptyState, ENTRY_TYPE, messageText, nextId, reconcile, restore, sources } from "./model.ts";
 import type { Comment, SourceMessage } from "./model.ts";
 import { AnswerView, CommentEditor, CommentsView } from "./view.ts";
 import { commentsAutocomplete } from "./autocomplete.ts";
+import { createFork } from "../fork-pane/index.ts";
+import { detectTerminal, preparePane } from "../fork-pane/terminal.ts";
+
+const FORK_PROMPT = "response-comments-fork-prompt";
+
+export function canForkComments(env = process.env, platform = process.platform) {
+  try { return detectTerminal(env, platform) !== "herdr" || !!env.HC_TERMINAL_ID; }
+  catch { return false; }
+}
 
 export default function commentsExtension(pi: ExtensionAPI) {
   let state = emptyState();
@@ -27,8 +36,17 @@ export default function commentsExtension(pi: ExtensionAPI) {
   pi.on("session_start", (_event, ctx) => {
     answering = false; open = false; refresh(ctx);
     if (ctx.mode === "tui") ctx.ui.addAutocompleteProvider(current => commentsAutocomplete(current, () => ({
-      drafts: state.comments.some(c => !c.batchId), comments: state.comments.length > 0,
+      drafts: state.comments.some(c => !c.batchId), comments: state.comments.length > 0, fork: canForkComments(),
     })));
+    const last = ctx.sessionManager.getBranch().at(-1);
+    if (ctx.mode === "tui" && last?.type === "custom" && last.customType === FORK_PROMPT) {
+      const prompt = (last.data as { prompt?: string })?.prompt;
+      if (typeof prompt === "string") {
+        // Consume before sending: resuming/reloading must never submit twice.
+        pi.appendEntry(`${FORK_PROMPT}-consumed`, {});
+        pi.sendUserMessage(prompt);
+      }
+    }
   });
   pi.on("session_tree", (_event, ctx) => { answering = false; refresh(ctx); });
   pi.on("before_agent_start", (event, ctx) => {
@@ -89,6 +107,45 @@ export default function commentsExtension(pi: ExtensionAPI) {
       state = emptyState();
       save(ctx);
       ctx.ui.notify("Comments cancelled. Chat history is unchanged.", "info");
+    },
+  });
+
+  if (canForkComments()) pi.registerCommand("fork-comments", {
+    description: "Answer draft comments in a fork in the right pane; leave this session unchanged",
+    handler: async (_args, ctx) => {
+      if (ctx.mode !== "tui") { ctx.ui.notify("/fork-comments requires the interactive terminal UI.", "error"); return; }
+      if (!ctx.isIdle() || open) { ctx.ui.notify("Close the comments overlay and wait until the agent is idle.", "warning"); return; }
+      refresh(ctx);
+      const forkState = structuredClone(state);
+      const drafts = forkState.comments.filter(c => !c.batchId);
+      if (!drafts.length) { ctx.ui.notify("No draft comments to fork. Use /comments first.", "info"); return; }
+      let forkPath: string | undefined;
+      try {
+        const source = ctx.sessionManager.getSessionFile();
+        const leaf = ctx.sessionManager.getLeafId();
+        if (!source || !leaf) throw new Error("Save the session before forking comments.");
+        const pane = await preparePane(process.env, async (command, args) => {
+          const result = await pi.exec(command, args, { timeout: 15000 });
+          if (result.code !== 0 || result.killed) throw new Error(`${command}: ${result.stderr || result.stdout || "failed or timed out"}`);
+          return result.stdout;
+        });
+        const prompt = buildPrompt(drafts);
+        const id = drafts.map(c => c.id).join("+");
+        forkState.batches.push({ id, ids: drafts.map(c => c.id), prompt });
+        for (const c of drafts) c.batchId = id;
+        forkPath = createFork(source, ctx.sessionManager.getSessionDir(), leaf, "at");
+        const fork = SessionManager.open(forkPath, ctx.sessionManager.getSessionDir());
+        fork.appendCustomEntry(ENTRY_TYPE, forkState);
+        fork.appendCustomEntry(FORK_PROMPT, { prompt });
+        const argv = [process.execPath, process.argv[1], "--session", forkPath];
+        if (ctx.model) argv.push("--provider", ctx.model.provider, "--model", ctx.model.id);
+        argv.push("--thinking", pi.getThinkingLevel());
+        await pane.open(argv, ctx.cwd);
+        ctx.ui.notify(`Comments fork opened in the right pane (${pane.kind}). Drafts in this session are unchanged.`, "info");
+      } catch (error) {
+        // Never retry: even a timed-out split may have opened the pane.
+        ctx.ui.notify(`${error instanceof Error ? error.message : String(error)}${forkPath ? `\nFork session: ${forkPath}` : ""}`, "error");
+      }
     },
   });
 

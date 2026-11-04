@@ -13,6 +13,8 @@ Local Pi extension using public extension/TUI APIs only. No core patches. Tested
 7. Each answer in the chat is requested to repeat its passage and your comment directly below `## Comment cN`, followed by the answer. You can match passage → question → answer without jumping between messages.
 8. **Any new completed text answer clears all active comments**, including unsent drafts. The footer status and highlights disappear. The chat history remains; comments are not a permanent annotation archive.
 
+Use `/fork-comments` to answer all drafts in an independent copy of the **current active branch**, opened in the right-hand pane. The child automatically submits the same answer-only prompt and enforces the same tool gate. The original session and its drafts remain unchanged. The command is registered only in Rex, Herdr with `HC_TERMINAL_ID`, or Ghostty on macOS, and suggested only when drafts exist. Pane resolution/opening failures are reported without switching the current session or retrying; if a fork was already saved, its path is shown for recovery. Requires the sibling `fork-pane` extension files. Reloading/resuming the child does not automatically resend the prompt.
+
 Use `/cancel-comments` while idle, after closing the overlay, to discard all active comments without sending anything. This does not remove messages from the chat or abort an agent run.
 
 `/submit-comments` is suggested only when drafts exist; `/cancel-comments` is suggested only when active comments exist. Pi has no public unregister-command API, so both handlers remain registered and safely report an empty state if entered manually. Visibility is controlled with the public autocomplete-provider wrapper, not a core patch.

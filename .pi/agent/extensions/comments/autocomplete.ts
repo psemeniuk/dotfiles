@@ -1,7 +1,7 @@
 import type { AutocompleteProvider } from "@earendil-works/pi-tui";
 
 /** Keep commands registered, but only advertise actions that currently apply. */
-export function commentsAutocomplete(current: AutocompleteProvider, available: () => { drafts: boolean; comments: boolean }): AutocompleteProvider {
+export function commentsAutocomplete(current: AutocompleteProvider, available: () => { drafts: boolean; comments: boolean; fork?: boolean }): AutocompleteProvider {
   return {
     triggerCharacters: current.triggerCharacters,
     async getSuggestions(lines, cursorLine, cursorCol, options) {
@@ -10,7 +10,7 @@ export function commentsAutocomplete(current: AutocompleteProvider, available: (
       const state = available();
       const items = result.items.filter(item => {
         const command = item.value.replace(/^\//, "");
-        return !(command === "submit-comments" && !state.drafts) && !(command === "cancel-comments" && !state.comments);
+        return !(command === "fork-comments" && (!state.drafts || !state.fork)) && !(command === "submit-comments" && !state.drafts) && !(command === "cancel-comments" && !state.comments);
       });
       return items.length ? { ...result, items } : null;
     },

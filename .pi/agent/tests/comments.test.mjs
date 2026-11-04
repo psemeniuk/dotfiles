@@ -2,7 +2,8 @@ import test from "node:test";
 import { stripVTControlCharacters as stripAnsi } from "node:util";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { realpathSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, resolve, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -195,7 +196,8 @@ test("editor focus, save, cancel, delete and answer viewer use real Pi component
 test("Pi loader accepts extension and exposes only intended commands", async () => {
   const result = await loadExtensions([join(root, "index.ts")], process.cwd());
   assert.deepEqual(result.errors, []);
-  assert.deepEqual([...result.extensions[0].commands.keys()].sort(), ["cancel-comments", "comments", "submit-comments"]);
+  const { canForkComments } = await jiti.import(join(root, "index.ts"));
+  assert.deepEqual([...result.extensions[0].commands.keys()].sort(), ["cancel-comments", "comments", ...(canForkComments() ? ["fork-comments"] : []), "submit-comments"]);
 });
 
 test("fullscreen renderer routes real SGR drag events into the overlay and restores focus", async () => {
@@ -295,6 +297,74 @@ test("autocomplete hides unavailable actions dynamically without affecting other
   assert.equal(wrapped.applyCompletion(), "completed");
   assert.equal(wrapped.shouldTriggerFileCompletion(), true);
   assert.equal((await wrapped.getSuggestions(["some-path"], 0, 9, {})).items.length, 4);
+});
+
+test("fork availability and suggestions require a supported terminal and drafts", async () => {
+  const { canForkComments, default: extension } = await jiti.import(join(root, "index.ts"));
+  assert.equal(canForkComments({}, "darwin"), false);
+  assert.equal(canForkComments({ __CFBundleIdentifier: "dev.herdr.app" }, "darwin"), false);
+  assert.equal(canForkComments({ HC_TERMINAL_ID: "t1" }), true);
+  assert.equal(canForkComments({ REX_BLOCK: "b", REX_SERVER: "s" }), true);
+  assert.equal(canForkComments({ TERM_PROGRAM: "ghostty" }, "darwin"), true);
+  assert.equal(canForkComments({ TERM_PROGRAM: "ghostty" }, "linux"), false);
+  const originalEnv = process.env;
+  try {
+    process.env = {};
+    const commands = new Map();
+    extension({ on() {}, registerCommand: (name, value) => commands.set(name, value) });
+    assert.equal(commands.has("fork-comments"), false);
+  } finally { process.env = originalEnv; }
+  const { commentsAutocomplete } = await jiti.import(join(root, "autocomplete.ts"));
+  for (const drafts of [false, true]) for (const fork of [false, true]) {
+    const wrapped = commentsAutocomplete({ getSuggestions: async () => ({ prefix: "/", items: [{ value: "fork-comments" }] }) }, () => ({ drafts, fork, comments: true }));
+    assert.equal(!!await wrapped.getSuggestions(["/"], 0, 1, {}), drafts && fork);
+  }
+});
+
+test("fork copies active branch, submits only in child once, and preserves parent on split failure", async () => {
+  const { default: extension } = await jiti.import(join(root, "index.ts"));
+  const { SessionManager } = await fromHost("dist/index.js");
+  const dir = mkdtempSync(join(tmpdir(), "comments-fork-"));
+  const originalEnv = process.env;
+  try {
+    process.env = { ...process.env, REX_BLOCK: "test-block", REX_SERVER: "test-server" };
+    const sm = SessionManager.create(dir, dir);
+    sm.appendMessage({ role: "user", content: "question", timestamp: Date.now() });
+    sm.appendCustomEntry(model.ENTRY_TYPE, fixture().state);
+    const before = readFileSync(sm.getSessionFile(), "utf8");
+    for (const fail of [false, true]) {
+      const commands = new Map(), handlers = new Map(), notices = [], calls = [];
+      const pi = {
+        on: (name, fn) => handlers.set(name, fn),
+        registerCommand: (name, cmd) => commands.set(name, cmd),
+        appendEntry: () => assert.fail("Parent must not be changed"),
+        sendUserMessage: () => assert.fail("Parent must not receive prompt"),
+        getThinkingLevel: () => "high",
+        exec: async (command, args) => { calls.push(args); return { code: fail ? 1 : 0, stderr: fail ? "split failed" : "", stdout: "" }; },
+      };
+      extension(pi);
+      const ctx = { mode: "tui", cwd: dir, sessionManager: sm, isIdle: () => true, model: { provider: "test", id: "model" }, ui: { setStatus() {}, addAutocompleteProvider() {}, notify: (...args) => notices.push(args) } };
+      await commands.get("fork-comments").handler("", ctx);
+      assert.equal(calls.length, 1);
+      const argv = calls[0];
+      const path = argv[argv.indexOf("--session") + 1];
+      assert.notEqual(path, sm.getSessionFile());
+      assert.equal(readFileSync(sm.getSessionFile(), "utf8"), before);
+      assert.equal(notices.at(-1)[1], fail ? "error" : "info");
+      const child = SessionManager.open(path, dir);
+      assert.equal(child.getHeader().parentSession, sm.getSessionFile());
+      assert.equal(model.restore(child.getBranch()).comments[0].batchId, "c1");
+      const sent = [];
+      pi.appendEntry = (type, data) => child.appendCustomEntry(type, data);
+      pi.sendUserMessage = prompt => sent.push(prompt);
+      const childCtx = { ...ctx, sessionManager: child };
+      handlers.get("session_start")({}, childCtx);
+      handlers.get("session_start")({}, childCtx);
+      assert.deepEqual(sent, [model.buildPrompt(fixture().state.comments)]);
+      handlers.get("before_agent_start")({ messageType: "user", prompt: sent[0] }, childCtx);
+      assert.equal(handlers.get("tool_call")().block, true);
+    }
+  } finally { process.env = originalEnv; rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("cancel persists reset, hides footer/actions, and does not send a prompt", async () => {
