@@ -1,7 +1,7 @@
 {
   "lastChangelogVersion": "1.5.0",
   "deviceId": "0a2479ad-87fe-41d7-b4ca-5a553a7fe816",
-  "defaultProvider": "openai-codex",
+  "defaultProvider": "openai",
   "defaultModel": "gpt-6.1-terra",
   "packages": [
     "./packages/pi-fast-local",
@@ -11,9 +11,9 @@
   ],
   "hideThinkingBlock": true,
   "enabledModels": [
-    "openai-codex/gpt-6.2-astra",
-    "openai-codex/gpt-6.2-sol",
-    "openai-codex/gpt-6.1-terra"
+    "openai/gpt-6.2-astra",
+    "openai/gpt-6.2-sol",
+    "openai/gpt-6.1-terra"
   ],
   "steeringMode": "all",
   "followUpMode": "all",
