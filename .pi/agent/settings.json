@@ -34,6 +34,9 @@
   "warnings": {
     "anthropicExtraUsage": true
   },
+  "terminal": {
+    "imageWidthCells": 180
+  },
   "tuiMode": "fullscreen",
   "fullscreenExitOutput": "resume-hint",
   "fullscreenScrollbar": "auto",
