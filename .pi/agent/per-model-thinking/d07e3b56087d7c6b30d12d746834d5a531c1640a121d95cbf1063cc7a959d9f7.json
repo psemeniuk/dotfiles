@@ -1,5 +1,5 @@
 {
   "provider": "openai",
   "model": "gpt-6.2-astra",
-  "level": "medium"
+  "level": "high"
 }

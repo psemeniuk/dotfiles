@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.5.0",
+  "lastChangelogVersion": "1.7.0",
   "deviceId": "0a2479ad-87fe-41d7-b4ca-5a553a7fe816",
   "defaultProvider": "openai",
   "defaultModel": "gpt-6.1-terra",
@@ -24,7 +24,6 @@
   "markdown": {
     "mermaid": "streaming"
   },
-  "showCacheMissNotices": true,
   "collapseChangelog": false,
   "quietStartup": true,
   "enableInstallTelemetry": false,
@@ -47,6 +46,12 @@
   },
   "extensionChangelogVersions": {
     "{\"source\":\"./packages/pi-codex-image-gen-local\",\"scope\":\"user\"}": "0.3.0-local.1",
-    "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.46.0"
+    "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0"
+  },
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
   }
 }
