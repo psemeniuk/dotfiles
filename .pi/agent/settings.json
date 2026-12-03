@@ -6,6 +6,7 @@
   "packages": [
     "./packages/pi-fast-local",
     "./packages/pi-codex-image-gen-local",
+    "./packages/pi-codex-sites-local",
     "npm:pi-web-access",
     "npm:@juicesharp/rpiv-todo"
   ],
