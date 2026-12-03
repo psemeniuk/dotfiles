@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const runner = fileURLToPath(new URL("../skills/chatgpt-sites/scripts/sites.mjs", import.meta.url));
+const runner = fileURLToPath(new URL("../resources/chatgpt-sites/scripts/sites.mjs", import.meta.url));
 const fakeToken = "fake-source-access-for-test-only";
 const commit = "1".repeat(40);
 

@@ -14,6 +14,7 @@ const exec = promisify(execFile);
 const extensionUrl = new URL("../index.ts", import.meta.url).href;
 const bridgeUrl = new URL("../src/mcp.mjs", import.meta.url);
 const bridgePath = fileURLToPath(bridgeUrl);
+const skillPath = fileURLToPath(new URL("../resources/chatgpt-sites/SKILL.md", import.meta.url));
 const uploadUrl = new URL("../src/upload.mjs", import.meta.url).href;
 const listTool = {
   name: "sites.list_sites",
@@ -104,7 +105,7 @@ if (process.argv[2] === "login") {
   };
 }
 
-test("warns only when enabled and Codex is missing or not signed in with ChatGPT", async (t) => {
+test("gates the Sites toolset and skill on the same Codex startup check", async (t) => {
   for (const [status, message] of [
     ["missing", /not found on PATH/],
     ["signed-out", /not signed in with ChatGPT/],
@@ -125,14 +126,17 @@ test("warns only when enabled and Codex is missing or not signed in with ChatGPT
           cwd: process.cwd(), hasUI: true,
           ui: { notify: (...args) => events.push(args) },
         });
-        console.log(JSON.stringify(events));
+        const skillPaths = (await handlers.resources_discover({}, {}))?.skillPaths ?? [];
+        console.log(JSON.stringify({ events, skillPaths }));
       `], { env, timeout: 5000 });
-      const events = JSON.parse(stdout);
+      const { events, skillPaths } = JSON.parse(stdout);
       assert.equal(events.length, 1);
       if (message) {
         assert.match(events[0][0], message);
         assert.equal(events[0][1], "warning");
+        assert.deepEqual(skillPaths, []);
       } else {
+        assert.deepEqual(skillPaths, [skillPath]);
         const [name, config] = events[0];
         assert.equal(name, "chatgpt_sites");
         assert.equal(config.exposure, "deferred");
@@ -146,7 +150,7 @@ test("does not install an extension-level tool confirmation hook", async () => {
   const { default: extension } = await import(extensionUrl);
   const events = [];
   extension({ on: (name) => { events.push(name); } });
-  assert.deepEqual(events, ["session_start"]);
+  assert.deepEqual(events, ["session_start", "resources_discover"]);
 });
 
 test("bridges native Sites definitions and results without starting a model turn", { timeout: 10_000 }, async (t) => {

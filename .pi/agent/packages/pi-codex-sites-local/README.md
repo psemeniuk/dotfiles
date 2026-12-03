@@ -7,8 +7,9 @@ Sites tool calls go through App Server.
 
 - Enable the package in Pi settings (or disable it through `pi config`).
 - Make sure `codex` is on Pi's PATH and `codex login status` reports a ChatGPT
-  login, not an API key. Pi warns at session startup if this check fails.
-  After fixing it, run `/reload`.
+  login, not an API key. If the check fails, Pi warns at session startup and
+  loads neither the Sites tools nor the `chatgpt-sites` skill. After fixing it,
+  run `/reload`.
 - Check the server in `/mcp`, or ask Pi to find the native Sites tools with
   `tool_search`. For example, “List my ChatGPT Sites without making changes.”
   Tools are also callable through codemode.
