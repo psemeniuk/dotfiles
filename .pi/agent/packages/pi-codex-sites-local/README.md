@@ -15,18 +15,17 @@ Sites tool calls go through App Server.
 
 The bridge takes the current tool catalog, descriptions, schemas, and annotations
 from `codex_apps` and forwards the native results. Pi prefixes the tool names
-with `mcp__chatgpt_sites__`. A tool that is not marked read-only requires
-interactive approval. Sites may return sensitive information or scoped
-credentials, which can be recorded in the Pi session, so only approve those
-calls when needed and do not share the resulting transcript.
+with `mcp__chatgpt_sites__`. This extension does not add confirmation prompts;
+native Sites authorization and other Pi policies still apply. Site operations
+can publish changes or return sensitive information or scoped credentials. Do
+not share session transcripts that contain credentials.
 
 For a local build, pass the absolute path of the deployment tar archive as
 `archive` to `sites.save_site_version` or `sites.save_version_and_deploy_private`.
-The confirmation shows the path. On approval, the bridge uses Codex’s ChatGPT
-session in memory to stream the archive through the file-upload endpoint used
-by Codex, then gives App Server the file reference. It does not send the
-session token to the storage host or log the signed URLs. The archive must
-match the pushed commit and the format required by the native schema. For a
+The bridge uses Codex’s ChatGPT session in memory to stream the archive through
+the file-upload endpoint used by Codex, then gives App Server the file reference.
+It does not send the session token to the storage host or log signed URLs. The
+archive must match the pushed commit and the native schema's format. For a
 separate deploy, pass the returned version ID to the appropriate deploy tool.
 An upload failure stops the save; it never silently switches to remote build.
 

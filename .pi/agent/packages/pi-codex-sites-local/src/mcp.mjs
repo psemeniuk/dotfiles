@@ -56,7 +56,7 @@ export function startMcp(input, output, { upload = uploadArchive } = {}) {
           result = {
             protocolVersion: supportedVersions.includes(params?.protocolVersion)
               ? params.protocolVersion : supportedVersions[0],
-            serverInfo: { name: "pi-codex-sites", version: "0.2.0" },
+            serverInfo: { name: "pi-codex-sites", version: "0.2.1" },
             capabilities: { tools: {} },
             instructions: "Use the native Sites tool schemas. For a local deployment build, pass the absolute tar archive path as archive on the save tool. The bridge uploads it before invoking Sites.",
           };

@@ -28,7 +28,7 @@ export class AppServer {
 
   async start() {
     await this.request("initialize", {
-      clientInfo: { name: "pi-codex-sites", version: "0.2.0" },
+      clientInfo: { name: "pi-codex-sites", version: "0.2.1" },
       capabilities: { experimentalApi: true },
     });
     this.#write({ method: "initialized" });

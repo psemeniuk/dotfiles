@@ -142,42 +142,11 @@ test("warns only when enabled and Codex is missing or not signed in with ChatGPT
   }
 });
 
-test("Sites actions require approval without changing a tool's input schema", async () => {
+test("does not install an extension-level tool confirmation hook", async () => {
   const { default: extension } = await import(extensionUrl);
-  const handlers = {};
-  const name = "mcp__chatgpt_sites__sites_deploy_site_version";
-  let readOnlyHint = true;
-  extension({
-    on: (key, handler) => { handlers[key] = handler; },
-    getAllTools: () => [{ name, annotations: { readOnlyHint } }],
-  });
-  const input = { project_id: "site-123", version_id: "version-1" };
-  const event = { toolName: name, input };
-  assert.equal(await handlers.tool_call(event, { hasUI: false }), undefined);
-
-  readOnlyHint = false;
-  assert.equal((await handlers.tool_call(event, { hasUI: false })).block, true);
-  assert.equal((await handlers.tool_call(event, {
-    hasUI: true,
-    ui: { confirm: async () => false },
-  })).block, true);
-  assert.equal(await handlers.tool_call(event, {
-    hasUI: true,
-    ui: { confirm: async (_title, message) => {
-      assert.match(message, /site-123/);
-      return true;
-    } },
-  }), undefined);
-  assert.deepEqual(event.input, { project_id: "site-123", version_id: "version-1" });
-  const archive = "/tmp/site build.tar.gz";
-  assert.equal(await handlers.tool_call({ ...event, input: { ...input, archive } }, {
-    hasUI: true,
-    ui: { confirm: async (_title, message) => {
-      assert.ok(message.includes(archive));
-      assert.match(message, /to ChatGPT/);
-      return true;
-    } },
-  }), undefined);
+  const events = [];
+  extension({ on: (name) => { events.push(name); } });
+  assert.deepEqual(events, ["session_start"]);
 });
 
 test("bridges native Sites definitions and results without starting a model turn", { timeout: 10_000 }, async (t) => {
