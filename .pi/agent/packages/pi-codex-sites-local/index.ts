@@ -18,7 +18,7 @@ export default function codexSites(pi: ExtensionAPI) {
       command: process.execPath,
       args: [bridgePath],
       cwd: ctx.cwd,
-      timeout: 90,
+      timeout: 540,
       exposure: "deferred",
       description: "Manage ChatGPT Sites with the native Sites tools from the local Codex App Server.",
     });
@@ -27,7 +27,8 @@ export default function codexSites(pi: ExtensionAPI) {
   pi.on("tool_call", async (event, ctx) => {
     if (!event.toolName.startsWith(`mcp__${serverName}__`)) return;
     const tool = pi.getAllTools().find(({ name }) => name === event.toolName);
-    if (tool?.annotations?.readOnlyHint === true) return;
+    const archive = typeof event.input.archive === "string" ? event.input.archive : undefined;
+    if (tool?.annotations?.readOnlyHint === true && !archive) return;
     if (!ctx.hasUI) {
       return { block: true, reason: "This ChatGPT Sites action requires interactive approval." };
     }
@@ -36,9 +37,10 @@ export default function codexSites(pi: ExtensionAPI) {
     const id = typeof event.input.project_id === "string" && /^[\w-]{1,128}$/.test(event.input.project_id)
       ? ` on project ${event.input.project_id}`
       : "";
+    const upload = archive === undefined ? "" : ` Upload ${JSON.stringify(archive.replace(/[\u202a-\u202e\u2066-\u2069]/g, "�"))} to ChatGPT.`;
     const approved = await ctx.ui.confirm(
       "Allow ChatGPT Sites action?",
-      `Run ${action}${id}? It may change a live Site or expose a credential.`,
+      `Run ${action}${id}?${upload} It may change a live Site or expose a credential.`,
     );
     if (!approved) return { block: true, reason: "ChatGPT Sites action was not approved." };
   });

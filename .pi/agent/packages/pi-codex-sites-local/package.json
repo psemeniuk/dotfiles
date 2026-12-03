@@ -1,6 +1,6 @@
 {
   "name": "pi-codex-sites-local",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "ChatGPT Sites tools for Pi via the local Codex App Server.",
   "type": "module",

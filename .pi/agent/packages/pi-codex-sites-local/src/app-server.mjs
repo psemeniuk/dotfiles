@@ -28,7 +28,7 @@ export class AppServer {
 
   async start() {
     await this.request("initialize", {
-      clientInfo: { name: "pi-codex-sites", version: "0.1.0" },
+      clientInfo: { name: "pi-codex-sites", version: "0.2.0" },
       capabilities: { experimentalApi: true },
     });
     this.#write({ method: "initialized" });
@@ -40,7 +40,7 @@ export class AppServer {
     });
     const id = result?.thread?.id;
     if (typeof id !== "string" || !id) throw new Error("Codex did not open an ephemeral thread.");
-    return id;
+    return { threadId: id, model: result.model };
   }
 
   async listTools(threadId) {
