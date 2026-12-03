@@ -1,8 +1,8 @@
 # fast (local fork)
 
 This is a local fork of `@diegopetrucci/pi-fast` 0.1.11. It remembers ordinary Fast
-mode independently for each exact provider/model across sessions and adds Codex
-GPT-6.1 Terra. Pi loads this local copy rather than the npm package, so npm
+mode independently for each exact provider/model across sessions and does not
+restrict ordinary OpenAI Fast mode by model ID. Pi loads this local copy rather than the npm package, so npm
 updates will not overwrite the changes. The upstream project is MIT licensed.
 
 A pi extension that provides `/fast` and `/ultrafast` toggles for supported direct OpenAI API, OpenAI Codex, and Anthropic Claude models. It selects the provider-specific Fast-mode request shape from the currently selected model.
@@ -43,11 +43,14 @@ It also appends the required beta `fast-mode-2026-02-01` to the request's `betas
 
 ## Eligibility
 
+Ordinary `/fast` can request Fast for any chat model on the OpenAI and OpenAI
+Codex routes below, including newly added models. OpenAI decides whether to
+accept and apply the requested tier for the model and account.
+
 Direct OpenAI API Fast mode requires all of the following:
 
 - Provider `openai`.
 - API `openai-responses` or `openai-completions`.
-- Model `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-sol`, or `gpt-6-luna`.
 - API-key auth sets `service_tier: "fast"`; Pi's `openai` ChatGPT OAuth sets `priority`.
 - No existing `service_tier` field in the request payload.
 
@@ -86,8 +89,6 @@ OpenAI Codex Fast mode requires all of the following:
 
 - Provider `openai-codex`.
 - API `openai-codex-responses`.
-- Model `gpt-5.5`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-sol`, or `gpt-6-luna`.
-- The installed Codex model catalog advertises `priority` as Fast for `gpt-6.1-terra`; actual availability and application depend on the account and service.
 - ChatGPT OAuth/subscription auth, not API-key auth.
 - No existing `service_tier` field in the request payload.
 
@@ -96,10 +97,9 @@ reports that the Codex model list advertises Fast as `priority` for `gpt-6-astra
 `gpt-6.1-sol`, `gpt-6-sol`, and `gpt-6-luna`. The official Codex CLI
 [sends Fast as `priority`](https://github.com/openai/codex/blob/b741e480e203f037ca726bc2a76d99a8e8668e66/codex-rs/protocol/src/config_types.rs#L539-L553).
 The maintainer's live check through Pi 1.0.0 on that date returned HTTP 200 and
-completed normally for `gpt-6-astra` and `gpt-6.1-sol`; `gpt-6-sol` and
-`gpt-6-luna` are enabled based on the model list only. In that check,
+completed normally for `gpt-6-astra` and `gpt-6.1-sol`. In that check,
 `response.completed` always reported `service_tier: "default"`, with or without
-`priority`, so the response cannot confirm Fast was applied.
+`priority`, so the response did not confirm Fast was applied.
 
 Pi's displayed cost may not reflect the requested Fast tier: this extension
 modifies the serialized request, and the server may report `service_tier:
@@ -129,10 +129,10 @@ Anthropic Fast mode supports both API-key and Claude Code OAuth access when the 
 Run `/fast` to toggle ordinary Fast mode for the currently selected model. The
 choice is saved per exact provider/model and restored when switching models,
 starting a new session, or restarting Pi. A model with no saved choice uses the
-config default (off by default). Unsupported models cannot be enabled; if a
-previously enabled model becomes ineligible, `/fast` can still turn it off. The
-footer shows `fast` only while the selected model is eligible and enabled; for
-`gpt-6-astra`, the label has a red background.
+config default (off by default). If a previously enabled model becomes ineligible
+under the rules above, `/fast` can still turn it off. The footer shows `fast`
+while the local preference is enabled and eligible; it does not confirm the tier
+applied by the server. For `gpt-6-astra`, the label has a red background.
 Preferences are stored as separate atomic files under
 `~/<pi-config-dir>/agent/per-model-fast/`, so different models do not overwrite
 one another when multiple Pi processes are running. The old
@@ -222,8 +222,7 @@ do not contact model providers.
 ## Notes
 
 - Anthropic Fast mode has separate rate limits, costs more than standard speed, and does not share prompt-cache prefixes with standard-speed requests.
-- Direct OpenAI Fast mode is limited to the confirmed GPT-6 API models above; Fast pricing, availability, and rate limits remain provider- and account-dependent.
-- Authoritative support evidence: [OpenAI Fast mode](https://developers.openai.com/api/docs/guides/fast-mode) explicitly uses `gpt-6.1-sol` with `service_tier: "fast"` and documents `priority` as an equivalent alias for supported API models; the [GPT-6.1 Sol model page](https://developers.openai.com/api/docs/models/gpt-6.1-sol) documents the model itself.
+- OpenAI Fast pricing, availability, and rate limits depend on the model and account. The [OpenAI Fast mode guide](https://developers.openai.com/api/docs/guides/fast-mode) documents `service_tier: "fast"` and `priority` as equivalent on supported API models.
 - Codex Fast availability depends on plan, client, workspace settings, and rollout. Local eligibility is not live-provider certification.
 - Pi's provider catalog remains the source of reported model pricing, including any tiered pricing; this extension does not apply guessed discounts or rewrite cost metadata.
 - OpenAI Codex Fast mode intentionally does not affect API-key models.

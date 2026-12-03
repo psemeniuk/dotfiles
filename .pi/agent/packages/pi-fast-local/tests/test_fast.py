@@ -192,17 +192,18 @@ class FastTest(unittest.TestCase):
         url = f"http://127.0.0.1:{self.server.server_port}/v1"
         (self.agent / "settings.json").write_text(json.dumps({
             "defaultProvider": "openai-codex", "defaultModel": "gpt-6.1-terra", "transport": "sse",
-            "enabledModels": ["openai-codex/gpt-6.1-terra", "openai-codex/gpt-6.1-sol",
-                              "openai-codex/gpt-6-astra", "openai-codex/unsupported",
-                              "openai/gpt-6.1-sol", "anthropic/claude-opus-5"],
+            "enabledModels": ["openai-codex/*", "openai/*", "other/gpt-6.1-sol", "anthropic/claude-opus-5"],
         }))
         def models(*ids):
             return [{"id": name, "name": name, "reasoning": False} for name in ids]
         (self.agent / "models.json").write_text(json.dumps({"providers": {
             "openai-codex": {"baseUrl": url, "api": "openai-codex-responses",
-                             "models": models("gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-astra", "unsupported")},
+                             "models": models("gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-astra",
+                                              "gpt-6.2-sol", "future-model")},
             "openai": {"baseUrl": url, "api": "openai-responses", "apiKey": "test-key",
-                       "models": models("gpt-6.1-sol", "gpt-6-astra")},
+                       "models": models("gpt-6.1-sol", "gpt-6-astra", "gpt-6.2-sol", "future-model")},
+            "other": {"baseUrl": url, "api": "openai-responses", "apiKey": "test-key",
+                      "models": models("gpt-6.1-sol")},
             "anthropic": {"baseUrl": url, "api": "anthropic-messages", "apiKey": "test-key",
                           "models": models("claude-opus-5")},
         }}))
@@ -273,9 +274,32 @@ class FastTest(unittest.TestCase):
             ("openai", "gpt-6.1-sol"): True,
         })
 
-    def test_unsupported_does_not_save_or_leak(self):
+    def test_fast_does_not_require_a_known_openai_model_id(self):
+        for provider, tier in [("openai", "fast"), ("openai-codex", "priority")]:
+            for model in ("gpt-6.2-sol", "future-model"):
+                with self.subTest(provider=provider, model=model):
+                    self.pi.switch(model, provider)
+                    self.assertNotIn("service_tier", self.request())
+                    self.pi.command("/fast")
+                    self.assertEqual(self.preferences().get((provider, model)), True)
+                    self.assertEqual(self.request().get("service_tier"), tier)
+
+    def test_openai_oauth_uses_priority_for_gpt_62_sol(self):
+        self.pi.close()
+        self.processes.remove(self.pi)
+        path = self.agent / "auth.json"
+        auth = json.loads(path.read_text())
+        auth["openai"] = auth["openai-codex"]
+        path.write_text(json.dumps(auth))
+        self.pi = self.start()
+        self.pi.switch("gpt-6.2-sol", "openai")
+        self.assertNotIn("service_tier", self.request())
         self.pi.command("/fast")
-        self.pi.switch("unsupported")
+        self.assertEqual(self.request().get("service_tier"), "priority")
+
+    def test_other_provider_does_not_save_or_leak(self):
+        self.pi.command("/fast")
+        self.pi.switch("gpt-6.1-sol", "other")
         self.assertNotIn("service_tier", self.request())
         events = self.pi.command("/fast")
         self.assertTrue(any("Cannot enable Fast mode" in e.get("message", "") for e in events))

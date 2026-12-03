@@ -19,26 +19,9 @@ const ANTHROPIC_SUPPORTED_MODELS = new Set(["claude-opus-4-8", "claude-opus-5", 
 const OPENAI_PROVIDER_ID = "openai-codex";
 const OPENAI_API_ID = "openai-codex-responses";
 const OPENAI_FAST_SERVICE_TIER = "priority";
-const OPENAI_SUPPORTED_MODELS = new Set([
-  "gpt-5.5",
-  "gpt-5.6-sol",
-  "gpt-5.6-terra",
-  "gpt-5.6-luna",
-  "gpt-6-astra",
-  "gpt-6.1-sol",
-  "gpt-6.1-terra",
-  "gpt-6-sol",
-  "gpt-6-luna",
-]);
 const OPENAI_API_PROVIDER_ID = "openai";
 const OPENAI_API_IDS = new Set(["openai-responses", "openai-completions"]);
 const OPENAI_API_FAST_SERVICE_TIER = "fast";
-const OPENAI_API_SUPPORTED_MODELS = new Set([
-  "gpt-6.1-sol",
-  "gpt-6-astra",
-  "gpt-6-sol",
-  "gpt-6-luna",
-]);
 const OPENAI_ULTRAFAST_MODEL = "gpt-6-astra";
 const OPENAI_ULTRAFAST_API_ID = "openai-responses";
 const OPENAI_ULTRAFAST_SERVICE_TIER = "ultrafast";
@@ -210,20 +193,13 @@ function getEligibility(ctx: ExtensionContext, includeServiceTier = true): Eligi
     return { eligible: true, modelKey: key, provider: "anthropic" };
   }
 
+  // Let OpenAI decide availability for each model rather than maintaining a local allowlist.
   if (model.provider === OPENAI_PROVIDER_ID) {
     if (model.api !== OPENAI_API_ID) {
       return {
         eligible: false,
         modelKey: key,
         reason: `current API is ${model.api}, not ${OPENAI_API_ID}`,
-      };
-    }
-
-    if (!OPENAI_SUPPORTED_MODELS.has(model.id)) {
-      return {
-        eligible: false,
-        modelKey: key,
-        reason: "Fast mode is not enabled for this OpenAI Codex model",
       };
     }
 
@@ -249,15 +225,6 @@ function getEligibility(ctx: ExtensionContext, includeServiceTier = true): Eligi
         eligible: false,
         modelKey: key,
         reason: `current API is ${model.api}, not openai-responses or openai-completions`,
-      };
-    }
-
-    if (!OPENAI_API_SUPPORTED_MODELS.has(model.id)) {
-      return {
-        eligible: false,
-        modelKey: key,
-        reason:
-          "Fast mode is only enabled for GPT-6.1 Sol, GPT-6 Astra, GPT-6 Sol, and GPT-6 Luna on direct OpenAI APIs",
       };
     }
 
@@ -390,7 +357,7 @@ function getStatusMessage(ctx: ExtensionContext, state: SessionState): string {
       eligibility.provider === "anthropic"
         ? `speed=${ANTHROPIC_FAST_SPEED}`
         : `service_tier=${eligibility.serviceTier}`;
-    return `Fast mode is ${describeMode(ctx, state)} and active for ${eligibility.modelKey}; requests will use ${wireSetting} when no tier or speed is already set.${injected}`;
+    return `Fast mode is ${describeMode(ctx, state)} for ${eligibility.modelKey}; requests will ask for ${wireSetting} when no tier or speed is already set.${injected}`;
   }
 
   if (enabled) {
