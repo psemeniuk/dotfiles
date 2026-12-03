@@ -2,7 +2,7 @@
   "lastChangelogVersion": "1.7.0",
   "deviceId": "0a2479ad-87fe-41d7-b4ca-5a553a7fe816",
   "defaultProvider": "openai",
-  "defaultModel": "gpt-6.1-terra",
+  "defaultModel": "gpt-6.2-sol",
   "packages": [
     "./packages/pi-fast-local",
     "./packages/pi-codex-image-gen-local",
