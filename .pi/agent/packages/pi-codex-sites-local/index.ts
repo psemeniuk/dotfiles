@@ -20,7 +20,7 @@ export default function codexSites(pi: ExtensionAPI) {
       cwd: ctx.cwd,
       timeout: 540,
       exposure: "deferred",
-      description: "Manage ChatGPT Sites with the native Sites tools from the local Codex App Server.",
+      description: "Manage ChatGPT Sites through the local Codex App Server. See the chatgpt-sites skill for the workflow.",
     });
   });
 }

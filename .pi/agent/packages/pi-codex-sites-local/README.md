@@ -12,6 +12,12 @@ Sites tool calls go through App Server.
 - Check the server in `/mcp`, or ask Pi to find the native Sites tools with
   `tool_search`. For example, “List my ChatGPT Sites without making changes.”
   Tools are also callable through codemode.
+- Pi loads the `chatgpt-sites` skill for matching tasks. Use
+  `/skill:chatgpt-sites` to invoke it explicitly. It locates the latest complete
+  stable Sites plugin in the local Codex cache and points to its workflow and
+  references, with a public documentation fallback. The skill's source helper
+  passes short-lived credentials directly from App Server to the installed
+  Codex helper over stdin; do not paste them into Pi or shell commands.
 
 The bridge takes the current tool catalog, descriptions, schemas, and annotations
 from `codex_apps` and forwards the native results. Pi prefixes the tool names
